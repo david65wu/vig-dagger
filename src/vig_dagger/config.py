@@ -162,6 +162,11 @@ DEFAULTS: dict[str, Any] = {
         "strategy_seed": 0,
         "atomic_grasp": False,
         "save_failed_trajectories": False,  # failed attempts keep their per-step record (attempts/), not the images
+        # after the POLICY seats the plug: the expert takes over whatever the score and holds it for this many steps,
+        # as at the end of its own plan (arm at its current joint positions, gripper closed), so every successful
+        # episode ends with the planner demos' hold (30 = the planner's pause); 0: the episode ends at the policy's
+        # success step. Recorded in settings.json only when > 0 (collections made without it stay current).
+        "policy_success_hold": 0,
     },
     # after the collections: per collection a dense full-resolution policy on base + its DAgger data, per seed here
     "retrain": {

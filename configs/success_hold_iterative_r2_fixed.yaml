@@ -1,0 +1,90 @@
+# SUCCESS-HOLD ITERATIVE, stage 2 of 2 (2026-11-28, on the vast.ai 4090): fixed-threshold DAgger with the round-2 MoE
+# of stage 1 (configs/success_hold_iterative.yaml: the old iterative run redone with dagger.policy_success_hold = 30),
+# set up exactly like the old iterative round 2 fixed-threshold sweep (the vast.ai round-2 MoE at p75-p90, run on
+# David's machine: collection success p85 43.9 %, p90 28.3 %), only with this MoE and the hold:
+#   - the MoE: stage 1's policies/moe/round2 (imported as seed 0 by scripts/success_hold_iterative.sh), with its
+#     thresholds.json and demo_scores.npz (its VIG on every 4th frame of all its training demos), so p85 / p90 are
+#     percentiles of that reference, as the old sweep's were of the old round-2 MoE's
+#   - p85 and p90, one threshold both ways (take over after 2 scores above, hand back after 16 below), a random 5 cm /
+#     5 deg move at every takeover, the fast expert, 200 successful episodes each on round 2's scenes (from 1,100,000)
+#   - dagger.policy_success_hold = 30, and failed trajectories kept (videos of failed attempts)
+# Only the two collections (tasks 2 and 3) are run: no dense retraining, no evaluation.
+
+name: success_hold_iterative_r2_fixed
+work_dir: ~/vig-dagger-runs/success_hold_iterative_r2_fixed
+
+resources:
+  gpus: auto
+  sim_slots: auto
+  max_load: auto
+  train_gpu_memory_gb: 8
+  sim_gpu_memory_gb: 4
+  dataloader_workers: 16
+
+wandb:
+  enabled: false
+  entity: vig-dagger-exp
+  project: plugcharger
+
+sharing:
+  board: null
+
+# ---- part 1: the 50 base demos (stage 1's data/raw/planner; read by the expert's strategy check)
+demos:
+  source: collect
+  num_demos: 50
+  demos_per_part: 50
+  seed_start: 2000000
+  strategy_seed: 1
+  max_episode_steps: 300
+  motion: fast_maniskill
+  demo_names: null
+
+training:
+  epochs: 60
+
+# ---- part 2: stage 1's round-2 MoE, imported as seed 0, with its reference and thresholds
+moe:
+  seeds: [0]
+  factors: [1, 2, 4, 8, 16, 32, 64]
+  download: {}
+
+thresholds:
+  frame_stride: 4
+  chunks: 4
+  scorers: [vig]
+
+# ---- part 3: two fixed-threshold collections
+dagger:
+  num_demos: 200                         # successful DAgger episodes per collection (round 2's size)
+  scorers: [vig]
+  thresholds: [p85, p90]
+  return_thresholds: [same]              # one threshold both ways
+  variants: [random_move]
+  take_count: 2
+  return_count: 16
+  expert: fast_maniskill
+  random_move:
+    radius: 0.05
+    rot_deg: 5.0
+  max_episode_steps: 400
+  seed_start: 1100000                    # round 2's scenes, as the old iterative round 2 sweep
+  workers_per_collection: 4
+  save_failed_trajectories: true         # failed attempts' images too (videos of the failures)
+  policy_success_hold: 30                # THE CHANGE: after a policy success, the expert's 30-step hold
+
+# ---- part 4: not run here (tasks 2 and 3 only)
+retrain:
+  seeds: [0]
+  cut_random_moves: true
+evaluation:
+  seed_start: 60000
+  num_episodes: 200
+  max_episode_steps: 400
+
+reference:
+  dirs: []
+
+videos:
+  per_kind: 20
+  workers: 4

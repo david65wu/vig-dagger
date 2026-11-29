@@ -16,7 +16,13 @@ the gripper command held at the policy's last command; its steps are not scored 
 2 (``recording.MOVE``). Then the expert replans from where the move ended, and the hand-back count starts.
 
 An episode ends at success (the policy's step that achieves it, or the end of the expert's plan), at the step limit
-(``dagger.max_episode_steps``, for policy and expert alike), or when the expert's planner fails. Successful episodes are
+(``dagger.max_episode_steps``, for policy and expert alike), or when the expert's planner fails. With
+``dagger.policy_success_hold`` = n > 0 (``settings["policy_success_hold"]``) a policy success does not end the episode at
+once: the expert takes over whatever the score and holds the plug in the socket for n steps exactly as at the end of
+its own plan (``Episode._hold``: the arm's current joint positions as the target, gripper closed; not scored, no
+gate), so every successful episode ends with the hold the planner demos end with. The hold runs to its end also past
+the step limit (the success was reached within it); the episode succeeds when the plug is still seated at the hold's
+last step (else reason ``policy_success_lost_in_hold``). Successful episodes are
 DAgger demos: their trajectories (policy, random-move and expert steps, with the executed actions as labels; the
 driver of each step in ``traj_<n>/dagger/controller``) go to ``trajectories/worker_<w>_seg<k>.h5``. Every attempt,
 failed ones included, gets its per-step record in ``attempts/worker_<w>.h5`` (group ``seed_<seed>``: controller per
@@ -85,6 +91,7 @@ class Episode:
         self.policy_scores: list[float] = []  # scores computed while the policy drives (adaptive threshold)
         self.trigger_scores = 0  # of them, left out as the take_count scores that triggered a take-over
         self.last_stretch_from = 0  # index in policy_scores of the first score after the last take-over
+        self.hold_steps = 0  # the expert's hold after a policy success (dagger.policy_success_hold)
 
     def score(self, obs) -> object:
         device = self.policies.device
@@ -174,11 +181,32 @@ class Episode:
             used += 1
             obs, _, terminated, truncated, info = self.env.step(action)
             if bool(info["success"][0]):
-                return True, "success_policy"
+                hold = int(getattr(args, "policy_success_hold", 0) or 0)
+                return self._hold(hold) if hold > 0 else (True, "success_policy")
             if bool(truncated[0]):
                 return False, "time_limit_policy"
             if bool(terminated[0]):
                 return False, "terminated"
+
+    def _hold(self, steps: int) -> tuple[bool, str]:
+        """After the policy's success: the expert's closing hold, as at the end of its own plan
+        (``close_gripper(t=PAUSE_STEPS)`` in ManiSkill's motion planner): the arm's current joint positions, read once,
+        as the target and the gripper closed, for ``steps`` steps, recorded as expert steps. Not scored, no gate, and
+        not cut by the step limit (the success was reached within it). Success = still seated at the last step."""
+        base = self.env.unwrapped
+        arm = base.agent.robot.get_qpos()[0, :7].to(dtype=torch.float32)  # the 7 arm joints (the planner's qpos[:7])
+        action = torch.cat([arm, arm.new_tensor([-1.0])])[None].to(device=base.device)  # -1: the planner's CLOSED
+        self.log.controller = EXPERT
+        info = None
+        try:
+            for _ in range(steps):
+                _, _, _, _, info = self.env.step(action)
+        finally:
+            self.log.controller = POLICY
+        self.hold_steps = steps
+        if bool(info["success"][0]):
+            return True, "success_policy"
+        return False, "policy_success_lost_in_hold"
 
     def arrays(self) -> dict[str, np.ndarray]:
         n_obs = self.log.num_steps + 1
@@ -213,7 +241,8 @@ def main() -> None:
     collection = Collection.parse(cli.collection)
     out = Paths.of(cfg).dagger(collection)
     s = json.loads((out / "settings.json").read_text())  # written and checked by ``steps.py dagger-prepare``
-    args = argparse.Namespace(max_episode_steps=int(s["max_episode_steps"]), chunk_steps=int(s["chunk_steps"]))
+    args = argparse.Namespace(max_episode_steps=int(s["max_episode_steps"]), chunk_steps=int(s["chunk_steps"]),
+                              policy_success_hold=int(s.get("policy_success_hold", 0)))
     planner.set_expert_mode(s["expert"])
     planner.EXPERT_ATOMIC_GRASP = bool(s["atomic_grasp"])
     planner.RANDOM_MOVE = dict(s["random_move"]) if s["random_move"] else None
@@ -285,6 +314,8 @@ def main() -> None:
                 worker=cli.worker, finished_at=time.time(), seconds=round(time.time() - t0, 1),
                 score_seconds=float(np.mean(arrays["score_seconds"])) if len(arrays["score_seconds"]) else None,
                 random_moves=moves, threshold=float(gate.take_threshold))
+            if episode.hold_steps:
+                summary["hold_steps"] = episode.hold_steps  # the expert's hold after the policy's success
             if shared is not None:
                 entry = shared.update(episode.policy_scores, used_p, success=success,
                                       last_stretch_from=episode.last_stretch_from, seed=seed, worker=cli.worker)

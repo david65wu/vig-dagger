@@ -6,6 +6,50 @@ experiment approve every step written here, deletions included; do nothing beyon
 something doesn't match what an entry describes. Then start the queue again (AGENTS.md, step 4) and report what you
 did. Entries are newest first.
 
+## 2026-11-28: SUCCESS-HOLD ITERATIVE: the old iterative run redone with the expert's hold after a policy success (a new experiment, its own work directories)
+
+A new DAgger option, `dagger.policy_success_hold` (README, configuration reference): when the **policy** seats the
+plug, the episode no longer ends at that step; the expert takes over whatever the score and holds the plug for 30
+steps (arm at its current joint positions, gripper closed), exactly as at the end of its own plan, so every successful
+episode ends with the hold the planner demos end with. Off (0) everywhere except the two new configs below.
+
+The experiment repeats the old iterative run (the one in `~/vig-dagger-runs/r1_start_p80`, whose round-2 MoE was then
+swept at fixed thresholds) with the hold, through round 2, then collects at fixed p85 and p90 with the new round-2 MoE.
+`scripts/success_hold_iterative.sh` does all of it in order and is safe to start again after an interruption:
+- stage 1 (`configs/success_hold_iterative.yaml`, work dir `~/vig-dagger-runs/success_hold_iterative`): the ORIGINAL
+  base demos and round-1 MoE with its reference are copied from the old run (read only, nothing there changes), then
+  the round-1 adaptive collection with the hold (from p80, 100 successful episodes, scenes from 1,000,000, failed
+  trajectories kept), the round-2 MoE and its reference; nothing else of the iteration;
+- stage 2 (`configs/success_hold_iterative_r2_fixed.yaml`, work dir `~/vig-dagger-runs/success_hold_iterative_r2_fixed`):
+  that round-2 MoE at p85 and p90 of its reference, 200 successful episodes each, scenes from 1,100,000, the hold on,
+  failed trajectories kept;
+- videos of the three collections, stage 2's `results/SWEEP_REPORT.md`, then an upload (no trajectories) to the public
+  dataset `chengenwu/success-hold-iterative-r1-adaptive-r2-fixed-p85-p90-plug-charger`.
+
+**The vast.ai machine (one RTX 4090) only:**
+1. `git pull` (branch `plugcharger-threshold-sweep`). Nothing of the 150-demo sweep changes.
+2. The old run: `OLD` = `~/vig-dagger-runs/r1_start_p80`. Check that `OLD/policies/moe/round1/` has `latest.pt`,
+   `thresholds.json` and `demo_scores.npz`, and that `OLD/dagger/round1_sd0_vig_adaptive_random_move/settings.json`
+   says `"reference": ".../r1_start_p80/policies/moe/round1/demo_scores.npz"`. If the old run is in another directory
+   (the one whose round-1 `settings.json` has that reference), use that directory as `OLD` below. If it is nowhere,
+   say so in your report and go on: the script then takes the same base demos and round-1 MoE from Hugging Face and
+   scores the reference here.
+3. Disk: about 50 GB free under `~/vig-dagger-runs` (failed trajectories are kept). Less: stop and ask.
+4. `vig-dagger check -c configs/success_hold_iterative.yaml`: every line `ok`.
+5. Start (from the repository root; `OLD_RUN=...` only if `OLD` is not the default):
+   `OLD_RUN=<OLD> setsid nohup scripts/success_hold_iterative.sh >> ~/vig-dagger-runs/success_hold_iterative.log 2>&1 < /dev/null &`
+6. After ~15 minutes: the log shows the copy from `OLD` (or the Hugging Face fallback), "round-1 MoE sha256 ...", and
+   the stage-1 dry run with only these jobs left: `convert_planner`, `dagger_prepare_round1_...`, four
+   `dagger_round1_..._<worker>`, `analyze_round1_...`, `videos_round1_...`, `round_dataset_2`, `train/moe/round2`,
+   `score_round2_0..3`, `thresholds_round2`. `~/vig-dagger-runs/success_hold_iterative/dagger/round1_sd0_vig_adaptive_random_move/settings.json`
+   must have `"policy_success_hold": 30` and `"start_percentile": 80.0`. Anything else: stop the script's queue
+   (`vig-dagger stop -c configs/success_hold_iterative.yaml`) and ask.
+7. "status": `tail ~/vig-dagger-runs/success_hold_iterative.log`, and `vig-dagger status -c` with the config of the
+   stage that runs.
+8. Report: after round 1 (successes / attempts, where the threshold ended), after the round-2 MoE (`thresholds_round2`:
+   its frames and p85 / p90), after each stage-2 collection (successes / attempts), and at the end the uploaded file
+   count the log prints. About a day in all, most of it the p90 collection.
+
 ## 2026-11-26 (3): the 150-demo MoE's thresholds come from all its 150 training demos
 
 The reference frames, of which the thresholds p65 ... p95 are percentiles (and the report's reference), are now every

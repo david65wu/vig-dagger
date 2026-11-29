@@ -223,7 +223,9 @@ def dagger_settings(cfg: dict, collection: Collection) -> dict:
         max_episode_steps=int(d["max_episode_steps"]),
         chunk_steps=int(d["policy_chunk_steps"]), strategy_seed=int(d["strategy_seed"]),
         scorer_settings=cfg["scorers"][collection.scorer], save_failed=bool(d["save_failed_trajectories"]),
-        **({"round": collection.round, "adaptive": auto} if auto else {}))
+        **({"round": collection.round, "adaptive": auto} if auto else {}),
+        # only when on: collections made before the option keep settings equal to the current config
+        **({"policy_success_hold": int(d["policy_success_hold"])} if int(d.get("policy_success_hold") or 0) > 0 else {}))
 
 
 def check_expert_strategies(cfg: dict) -> int:

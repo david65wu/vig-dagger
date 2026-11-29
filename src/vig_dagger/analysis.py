@@ -117,8 +117,11 @@ def load_episodes(out: Path) -> tuple[list[dict], list[dict], dict[str, list[np.
                 scores["expert"].append(exp)
                 take_steps = list(g["take_steps"][:])
                 return_steps = set(int(t) for t in g["return_steps"][:])
+                hold = int(s.get("hold_steps") or 0)  # dagger.policy_success_hold: the expert's hold at the end
                 for start, length in segments(controller):
                     end = start + length
+                    if hold and start >= steps - hold:  # the hold after the policy's success is no takeover
+                        continue
                     takeovers.append(dict(
                         seed=seed, episode_success=bool(s["success"]), start=start, end=end, length=length,
                         move_steps=int(drove_move[start:end].sum()), expert_steps=int(drove_expert[start:end].sum()),
@@ -148,7 +151,10 @@ def load_episodes(out: Path) -> tuple[list[dict], list[dict], dict[str, list[np.
                     takeovers=len(take_steps), returns=len(return_steps),
                     random_moves=sum(not m.get("skipped") for m in moves), moves_skipped=sum(bool(m.get("skipped")) for m in moves),
                     first_take_step=first, first_take_stage=stages.STAGES[int(stage[first])] if first is not None else None,
-                    finished_by=("expert" if controller[-1] == EXPERT else "policy") if s["success"] else None,
+                    # from the reason when recorded: with dagger.policy_success_hold the expert's hold follows a policy
+                    # success, so the last step's driver no longer tells who finished the insertion
+                    finished_by=({"success_expert": "expert", "success_policy": "policy"}.get(s.get("reason"))
+                                 or ("expert" if controller[-1] == EXPERT else "policy")) if s["success"] else None,
                     **stages.summary(stage, flags, bool(s["success"])),
                     policy_above_take=float((pol > take_e).mean()) if len(pol) else None,
                     expert_below_return=float((exp < ret_e).mean()) if len(exp) else None,
