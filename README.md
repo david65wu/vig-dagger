@@ -725,7 +725,6 @@ The defaults live in `src/vig_dagger/config.py`; `configs/plugcharger.yaml` hold
 | `dagger.max_episode_steps`, `policy_chunk_steps`, `seed_start` | 400, 8, 1e6 | |
 | `dagger.workers_per_collection`, `max_attempts` | 4, 20 × 500 | worker w runs scenes `seed_start` + w, + 4, …: with 4, every collection the same scene sequence; `auto`: half the CPU budget |
 | `dagger.save_failed_trajectories` | true | also keep failed attempts' images |
-| `dagger.policy_success_hold` | 0 | n > 0: when the **policy** seats the plug, the expert takes over whatever the score and holds it n steps (arm at its current joint positions, gripper closed), as at the end of its own plan, so every successful episode ends with the planner demos' hold (30 = their pause); recorded as expert steps, not scored, not cut by the step limit; success = still seated at the hold's end (else `policy_success_lost_in_hold`). 0: the episode ends at the policy's success step. In `settings.json` only when > 0. Note: since a training sample needs its full 16-step future, the last 15 steps of an episode are never training inputs; without the hold those are the end of the policy's insertion |
 | `retrain.seeds` | `[0]` | training seeds of the dense policy retrained on each collection |
 | `retrain.cut_random_moves`, `min_piece_length` | true, 16 | cut the random-move steps (and the 15 before each) out of the retraining data; drop shorter pieces |
 | `reference.dirs` | `[]` | reference collections under `reference/`, shown when they match (`reference.py`); none here |
