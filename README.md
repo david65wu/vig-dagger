@@ -1,5 +1,9 @@
 # VIG DAgger: PlugCharger, DAgger iteration with an adaptive threshold
 
+> **Branch `plugcharger-success-hold`**: the `plugcharger-threshold-sweep` branch plus the DAgger option
+> `dagger.policy_success_hold` (configuration reference) and the success-hold iterative run
+> (`configs/success_hold_iterative*.yaml`, `scripts/success_hold_iterative.sh`, UPDATES.md entry 2026-11-28).
+
 DAgger on **PlugCharger** (ManiSkill: pick up a charger and insert its two pins into a socket that moves from
 episode to episode), starting from **50 planner demos** and improving the policy in **4 rounds**. The **VIG** score
 (visual information gain: how much the policy's plan changes when its camera images are degraded) decides when the

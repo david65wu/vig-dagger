@@ -108,7 +108,7 @@ The OLD ITERATIVE run (vast.ai r1_start_p80; its round-1 collection: chengenwu/r
 round-2 MoE: chengenwu/r2-moe-fast-expert-plug-charger) redone with **dagger.policy_success_hold = 30**: when the policy
 seats the plug, the expert takes over whatever the score and holds it for 30 steps (arm at its current joint positions,
 gripper closed), as at the end of its own plan, so every successful DAgger episode ends with the planner demos' hold.
-Code: github.com/david65wu/vig-dagger, branch plugcharger-threshold-sweep, commit {commit[:10]}.
+Code: github.com/david65wu/vig-dagger, branch plugcharger-success-hold, commit {commit[:10]}.
 
 - `stage1/` (configs/success_hold_iterative.yaml): round 1 with the ORIGINAL round-1 MoE and reference, adaptive
   threshold from p80, 100 successful episodes, scenes from 1,000,000; the round-2 MoE trained on the 50 base demos +

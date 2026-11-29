@@ -6,7 +6,7 @@ experiment approve every step written here, deletions included; do nothing beyon
 something doesn't match what an entry describes. Then start the queue again (AGENTS.md, step 4) and report what you
 did. Entries are newest first.
 
-## 2026-11-28: SUCCESS-HOLD ITERATIVE: the old iterative run redone with the expert's hold after a policy success (a new experiment, its own work directories)
+## 2026-11-28: SUCCESS-HOLD ITERATIVE: the old iterative run redone with the expert's hold after a policy success (a new experiment, its own work directories; branch plugcharger-success-hold)
 
 A new DAgger option, `dagger.policy_success_hold` (README, configuration reference): when the **policy** seats the
 plug, the episode no longer ends at that step; the expert takes over whatever the score and holds the plug for 30
@@ -27,7 +27,9 @@ swept at fixed thresholds) with the hold, through round 2, then collects at fixe
   dataset `chengenwu/success-hold-iterative-r1-adaptive-r2-fixed-p85-p90-plug-charger`.
 
 **The vast.ai machine (one RTX 4090) only:**
-1. `git pull` (branch `plugcharger-threshold-sweep`). Nothing of the 150-demo sweep changes.
+1. This machine is on branch **`plugcharger-success-hold`** (the threshold-sweep branch + this experiment; the
+   2026-11-28 entry on `plugcharger-threshold-sweep` switched it here: `git fetch && git switch plugcharger-success-hold`;
+   later "update"s pull this branch). Nothing of the 150-demo sweep changes.
 2. The old run: `OLD` = `~/vig-dagger-runs/r1_start_p80`. Check that `OLD/policies/moe/round1/` has `latest.pt`,
    `thresholds.json` and `demo_scores.npz`, and that `OLD/dagger/round1_sd0_vig_adaptive_random_move/settings.json`
    says `"reference": ".../r1_start_p80/policies/moe/round1/demo_scores.npz"`. If the old run is in another directory
