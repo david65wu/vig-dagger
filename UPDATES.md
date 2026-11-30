@@ -6,6 +6,32 @@ experiment approve every step written here, deletions included; do nothing beyon
 something doesn't match what an entry describes. Then start the queue again (AGENTS.md, step 4) and report what you
 did. Entries are newest first.
 
+## 2026-11-29: upload the 150-demo sweep's trajectories and dense policies (an upload only; nothing runs or changes)
+
+David's machine will retrain the 150-demo sweep's seven dense policies with the policy's own steps cut out of the
+DAgger data, and evaluate this machine's dense policies on its own scenes for a paired comparison. It needs what the
+earlier upload left out: the successful DAgger trajectories (camera images) and the dense policies.
+`scripts/upload_planner150_trajectories.sh` adds them to the same public dataset,
+`chengenwu/threshold-sweep-planner150-plug-charger`: per collection `dagger/<c>/trajectories/*`,
+`policies/retrain/<c>/seed0/` (no `step-*.pt`) and `eval/retrain/<c>/seed0/level1/*.jsonl`, plus the base dataset's two
+manifest files. It reads the work directory and writes nothing there, checks that everything is present before
+uploading anything, makes one commit per collection, and compares every uploaded file with the local one at the end.
+
+**The vast.ai machine (one RTX 4090) only. Do this entry only:** it is independent of the 2026-11-28 entry; if this
+machine has not done that one, do not do it now. Whatever runs on this machine keeps running.
+1. Bring this branch's newest commit in without changing the running code's branch: if this machine is on
+   `plugcharger-success-hold`, `git pull`; if it is on `plugcharger-threshold-sweep`, `git pull` there (the same entry
+   and script are on both branches).
+2. `W` = the 150-demo sweep's work directory (`~/vig-dagger-runs/plugcharger_threshold_planner150` unless it was set
+   elsewhere; the one whose `dagger/` has the seven `sd0_vig_p65_random_move` ... `sd0_vig_p95_random_move`
+   collections). About 25 GB will be uploaded.
+3. From the repository root (`W=...` only if `W` is not the default):
+   `W=<W> setsid nohup scripts/upload_planner150_trajectories.sh >> ~/vig-dagger-runs/upload_planner150_trajectories.log 2>&1 < /dev/null &`
+4. The log first lists each collection (trajectory files, successful episodes (at least 200), `latest.pt`, 200
+   evaluation episodes), then "uploaded <c>" seven times, then `verified: N files, 0 bad, 0 missing`. If it prints
+   "NOT UPLOADING: ...", or any file is bad or missing, report the lines and stop; never delete or move anything.
+5. Report the seven collection lines and the `verified:` line.
+
 ## 2026-11-28: the success-hold iterative run is on its own branch, plugcharger-success-hold
 
 A new experiment (the old iterative run redone with the expert's 30-step hold after a policy success, then fixed
